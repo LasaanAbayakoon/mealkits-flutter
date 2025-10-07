@@ -1,0 +1,2 @@
+ndk.dir=C:\\Users\\User\\AppData\\Local\\Android\\Sdk\\ndk\\26.1.10909125
+sdk.dir=C:\\Users\\User\\AppData\\Local\\Android\\Sdk

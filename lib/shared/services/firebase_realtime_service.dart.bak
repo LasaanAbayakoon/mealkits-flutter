@@ -1,0 +1,170 @@
+import 'package:firebase_database/firebase_database.dart';
+
+class FirebaseRealtimeService {
+  static FirebaseDatabase? _database;
+  static DatabaseReference? _dbRef;
+
+  // Initialize Firebase Realtime Database
+  static DatabaseReference get database {
+    _database ??= FirebaseDatabase.instance;
+    _dbRef ??= _database!.ref();
+    return _dbRef!;
+  }
+
+  // Generic method to create/add data
+  static Future<String?> create(String path, Map<String, dynamic> data) async {
+    try {
+      // Add timestamp
+      data['created_at'] = DateTime.now().millisecondsSinceEpoch;
+      data['updated_at'] = DateTime.now().millisecondsSinceEpoch;
+
+      final ref = database.child(path).push();
+      await ref.set(data);
+      return ref.key;
+    } catch (e) {
+      print('Error creating data at $path: $e');
+      return null;
+    }
+  }
+
+  // Generic method to read all data from a path
+  static Future<List<Map<String, dynamic>>> readAll(String path) async {
+    try {
+      final snapshot = await database.child(path).get();
+      
+      if (snapshot.exists && snapshot.value != null) {
+        final data = snapshot.value as Map<Object?, Object?>;
+        return data.entries.map((entry) {
+          final map = Map<String, dynamic>.from(entry.value as Map);
+          map['key'] = entry.key.toString(); // Add Firebase key as 'key' field
+          return map;
+        }).toList();
+      }
+      return [];
+    } catch (e) {
+      print('Error reading all data from $path: $e');
+      return [];
+    }
+  }
+
+  // Generic method to read single item by key
+  static Future<Map<String, dynamic>?> read(String path, String key) async {
+    try {
+      final snapshot = await database.child(path).child(key).get();
+      
+      if (snapshot.exists && snapshot.value != null) {
+        final map = Map<String, dynamic>.from(snapshot.value as Map);
+        map['key'] = key; // Add Firebase key
+        return map;
+      }
+      return null;
+    } catch (e) {
+      print('Error reading data from $path/$key: $e');
+      return null;
+    }
+  }
+
+  // Generic method to update data
+  static Future<bool> update(String path, String key, Map<String, dynamic> data) async {
+    try {
+      data['updated_at'] = DateTime.now().millisecondsSinceEpoch;
+      await database.child(path).child(key).update(data);
+      return true;
+    } catch (e) {
+      print('Error updating data at $path/$key: $e');
+      return false;
+    }
+  }
+
+  // Generic method to delete data
+  static Future<bool> delete(String path, String key) async {
+    try {
+      await database.child(path).child(key).remove();
+      return true;
+    } catch (e) {
+      print('Error deleting data at $path/$key: $e');
+      return false;
+    }
+  }
+
+  // Query method with filters
+  static Future<List<Map<String, dynamic>>> query(
+    String path, {
+    String? orderBy,
+    dynamic equalTo,
+    int? limitToFirst,
+    int? limitToLast,
+  }) async {
+    try {
+      Query query = database.child(path);
+      
+      if (orderBy != null) {
+        query = query.orderByChild(orderBy);
+      }
+      
+      if (equalTo != null) {
+        query = query.equalTo(equalTo);
+      }
+      
+      if (limitToFirst != null) {
+        query = query.limitToFirst(limitToFirst);
+      }
+      
+      if (limitToLast != null) {
+        query = query.limitToLast(limitToLast);
+      }
+
+      final snapshot = await query.get();
+      
+      if (snapshot.exists && snapshot.value != null) {
+        final data = snapshot.value as Map<Object?, Object?>;
+        return data.entries.map((entry) {
+          final map = Map<String, dynamic>.from(entry.value as Map);
+          map['key'] = entry.key.toString();
+          return map;
+        }).toList();
+      }
+      return [];
+    } catch (e) {
+      print('Error querying data from $path: $e');
+      return [];
+    }
+  }
+
+  // Listen to real-time changes
+  static Stream<List<Map<String, dynamic>>> listen(String path) {
+    return database.child(path).onValue.map((event) {
+      if (event.snapshot.exists && event.snapshot.value != null) {
+        final data = event.snapshot.value as Map<Object?, Object?>;
+        return data.entries.map((entry) {
+          final map = Map<String, dynamic>.from(entry.value as Map);
+          map['key'] = entry.key.toString();
+          return map;
+        }).toList();
+      }
+      return <Map<String, dynamic>>[];
+    });
+  }
+
+  // Batch operations
+  static Future<bool> batchWrite(Map<String, dynamic> updates) async {
+    try {
+      await database.update(updates);
+      return true;
+    } catch (e) {
+      print('Error in batch write: $e');
+      return false;
+    }
+  }
+
+  // Check if path exists
+  static Future<bool> exists(String path) async {
+    try {
+      final snapshot = await database.child(path).get();
+      return snapshot.exists;
+    } catch (e) {
+      print('Error checking if path exists $path: $e');
+      return false;
+    }
+  }
+}
